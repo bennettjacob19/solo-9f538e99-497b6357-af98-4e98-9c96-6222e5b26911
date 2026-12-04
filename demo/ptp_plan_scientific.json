@@ -1,0 +1,23 @@
+{
+  "link_rate_bps": 1000000000,
+  "old_base_time_ns": 1780000000000000000,
+  "old_gcl": [
+    {"open_queues": [0], "duration_ns": 99900},
+    {"open_queues": [7], "duration_ns": 100}
+  ],
+  "new_gcl": [
+    {"open_queues": [7], "duration_ns": 10000},
+    {"open_queues": [0], "duration_ns": 90000}
+  ],
+  "candidate_times_ns": [1.780000000001000136e18, 1.780000000001000137e18],
+  "frames": [
+    {
+      "id": "c-ptp",
+      "queue": 7,
+      "size_bytes": 64,
+      "arrival_time_ns": 1780000000000000000,
+      "kind": "control",
+      "deadline_ns": 1780000000001000648
+    }
+  ]
+}

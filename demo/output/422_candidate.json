@@ -1,0 +1,1 @@
+{"detail":[{"type":"value_error","loc":["body","candidate_times_ns",0],"msg":"Value error, 时间必须是整数纳秒（ns），但收到非整数时刻 1780000000001000136.5；请去掉小数部分，或使用表示整数纳秒的科学计数法（如 1.78e18）","input":1.7800000000010002e+18,"ctx":{"error":{}}}]}

@@ -20,5 +20,7 @@ COPY requirements-dev.txt ./
 RUN pip install --no-cache-dir -r requirements-dev.txt
 COPY app ./app
 COPY tests ./tests
+COPY scripts ./scripts
+COPY demo ./demo
 COPY pytest.ini ./
 CMD ["python", "-m", "pytest", "-q"]

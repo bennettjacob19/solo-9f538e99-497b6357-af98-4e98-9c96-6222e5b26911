@@ -1,0 +1,18 @@
+{
+  "link_rate_bps": 1000000000,
+  "old_base_time_ns": 0,
+  "old_gcl": [
+    {"open_queues": [7], "duration_ns": 20000},
+    {"open_queues": [], "duration_ns": 80000}
+  ],
+  "new_gcl": [
+    {"open_queues": [7], "duration_ns": 30000},
+    {"open_queues": [], "duration_ns": 70000}
+  ],
+  "candidate_times_ns": [990000],
+  "frames": [
+    {"id": "c2", "queue": 7, "size_bytes": 64,
+     "arrival_time_ns": 1025000.25, "kind": "control",
+     "deadline_ns": 1080000}
+  ]
+}

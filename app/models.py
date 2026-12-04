@@ -1,10 +1,41 @@
-"""API 请求/响应模型。时间单位一律为整数纳秒（ns）。"""
+"""API 请求/响应模型。时间单位一律为整数纳秒（ns）。
+
+时间字段使用 :data:`ExactNs`：请求体经 :mod:`app.exactjson` 的精确 JSON 解码后，
+科学计数法/小数数字 token 是保留字面精度的 ``Decimal``，这里在进入 Pydantic
+``int`` 校验前把**整数值**精确归一为 ``int``；遇到含小数部分的非整数时刻则
+抛出校验错误，由 FastAPI 统一返回 422，并在 ``detail[].loc`` 中指出出错字段。
+"""
 
 from __future__ import annotations
 
-from typing import Literal, Optional
+from decimal import Decimal
+from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, field_validator, model_validator
+
+
+def _coerce_exact_ns(value: object) -> object:
+    """把时间数字精确归一为整数纳秒。
+
+    ``int`` 原样返回（普通整数 token，任意精度）；``Decimal`` 来自精确 JSON
+    解码器，整数值用 ``int()`` 无损转换，非整数直接拒绝；``float``/``str``
+    仅出现在直接构造模型（非 HTTP 原始解析）的场景，交回 Pydantic 内建
+    ``int`` 校验以保持既有宽松行为。
+    """
+    if value is None or isinstance(value, int):
+        return value
+    if isinstance(value, Decimal):
+        if value != value.to_integral_value():
+            raise ValueError(
+                f"时间必须是整数纳秒（ns），但收到非整数时刻 {value}；"
+                "请去掉小数部分，或使用表示整数纳秒的科学计数法（如 1.78e18）"
+            )
+        return int(value)
+    return value
+
+
+#: 精确整数纳秒字段类型：接受普通整数与表示整数值的科学计数法，拒绝非整数。
+ExactNs = Annotated[int, BeforeValidator(_coerce_exact_ns)]
 
 
 class GclEntryIn(BaseModel):
@@ -14,7 +45,9 @@ class GclEntryIn(BaseModel):
         default_factory=list,
         description="本时段内开门的队列号（0-7）；空列表表示全部关闭（保护带）",
     )
-    duration_ns: int = Field(gt=0, description="本表项持续时间（ns）")
+    duration_ns: ExactNs = Field(
+        gt=0, description="本表项持续时间（ns），必须为整数；科学计数法按精确整数值解析"
+    )
 
     @field_validator("open_queues")
     @classmethod
@@ -34,12 +67,17 @@ class FrameIn(BaseModel):
     overhead_bytes: int = Field(
         default=0, ge=0, description="线上额外开销字节（如前导码/帧间隙），计入占线时间"
     )
-    arrival_time_ns: int = Field(ge=0, description="到达出口队列的时刻（ns）")
+    arrival_time_ns: ExactNs = Field(
+        ge=0,
+        description="到达出口队列的时刻（ns），精确整数；科学计数法按字面精确值解析",
+    )
     kind: Literal["control", "normal"] = Field(
         default="normal", description="control=控制帧（有截止时刻）；normal=普通帧（可延后）"
     )
-    deadline_ns: Optional[int] = Field(
-        default=None, ge=0, description="控制帧必须在此之前发完（ns）；控制帧必填"
+    deadline_ns: Optional[ExactNs] = Field(
+        default=None,
+        ge=0,
+        description="控制帧必须在此之前发完（ns），精确整数；控制帧必填",
     )
 
     @model_validator(mode="after")
@@ -51,11 +89,16 @@ class FrameIn(BaseModel):
 
 class PlanRequest(BaseModel):
     link_rate_bps: int = Field(gt=0, description="链路速率（bit/s），如 1000000000 表示 1G")
-    old_base_time_ns: int = Field(ge=0, description="旧门控表循环基准时刻（ns）")
+    old_base_time_ns: ExactNs = Field(
+        ge=0,
+        description="旧门控表循环基准时刻（ns，PTP 绝对时刻可到 1e18 量级），精确整数",
+    )
     old_gcl: list[GclEntryIn] = Field(min_length=1, description="旧 802.1Qbv 门控表，按基准时刻循环")
     new_gcl: list[GclEntryIn] = Field(min_length=1, description="新 802.1Qbv 门控表，从生效时刻起循环")
-    candidate_times_ns: list[int] = Field(
-        min_length=1, description="候选生效时刻（ns），将从中选出可用的切换时刻"
+    candidate_times_ns: list[ExactNs] = Field(
+        min_length=1,
+        description="候选生效时刻（ns），将从中选出可用的切换时刻；相差 1ns 的候选"
+        "不会因科学计数法浮点舍入而被合并",
     )
     frames: list[FrameIn] = Field(default_factory=list, description="带到达时刻的帧记录")
 
